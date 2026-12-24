@@ -60,7 +60,7 @@ Questions: 20 in `eval/nist_ai_rmf_questions.json`, drafted with an AI assistant
 | 1600 | 240 | 97 | 19/20 | 0.92 | 18/20 | 0 |
 | 1600 | 480 | 106 | 18/20 | 0.78 | 18/20 | 0 |
 
-How it was measured: hybrid search with all-MiniLM-L6-v2 embeddings. This run used the ONNX copy of that model, so scores from the `sentence-transformers` version may differ slightly. "Hit in 3200 chars" gives every setting the same amount of retrieved text, because four large chunks hold more text than four small ones. "Answers cut" counts phrases that no single chunk holds in full.
+How it was measured: hybrid search with all-MiniLM-L6-v2 embeddings. The `sentence-transformers` version of the model and its ONNX copy gave the same table. "Hit in 3200 chars" gives every setting the same amount of retrieved text, because four large chunks hold more text than four small ones. "Answers cut" counts phrases that no single chunk holds in full.
 
 What we learned:
 
@@ -78,7 +78,7 @@ python -m sherdoc.chunk_experiment --doc NIST.AI.100-1.pdf --eval eval/nist_ai_r
 
 ## Retrieval comparison
 
-Same document, 20 questions and embedding model (ONNX copy) as above, with 800-character chunks and overlap 120 (178 chunks).
+Same document, 20 questions and embedding model as above, with 800-character chunks and overlap 120 (178 chunks). The ONNX copy of the model gave the same table here too.
 
 | Search | hit@1 | hit@2 | hit@4 | hit@8 | MRR@8 |
 |---|---|---|---|---|---|
