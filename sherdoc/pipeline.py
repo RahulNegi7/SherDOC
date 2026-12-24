@@ -1,37 +1,29 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
+from .answer_checks import find_problems, is_refusal
 from .chunking import Chunk, chunk_pages
 from .embeddings import get_embedder
 from .llm import get_llm
 from .loaders import load_document
+from .prompting import REFUSAL, SYSTEM_PROMPT, build_prompt, fit_passages
 from .retrieval import HybridRetriever
-
-PROMPT = """You answer questions using ONLY the numbered context passages below.
-Rules:
-- If the passages do not contain the answer, reply exactly: I don't know based on the provided document.
-- Cite the passages you used like [1] or [2][3] after each claim.
-- Do not use outside knowledge.
-
-Context:
-{context}
-
-Question: {question}
-Answer:"""
 
 
 @dataclass
 class Answer:
     text: str
-    sources: list[Chunk]
+    sources: list[Chunk]  # the passages sent to the LLM; citation [1] is sources[0]
+    refused: bool = False
+    problems: list[str] = field(default_factory=list)  # warnings to show next to the answer
 
 
 class RAGPipeline:
     def __init__(self, embedder: str = "sentence-transformers", llm: str = "gemini",
                  chunk_size: int = 800, overlap: int = 120,
-                 temperature: float = 0.1, max_output_tokens: int = 512):
+                 llm_model: str | None = None, temperature: float = 0.1, max_output_tokens: int = 1024):
         self.embedder = get_embedder(embedder)
         self.llm_name = llm
-        self.llm_opts = {"temperature": temperature, "max_output_tokens": max_output_tokens}
+        self.llm_opts = {"model": llm_model, "temperature": temperature, "max_output_tokens": max_output_tokens}
         self._llm = None
         self.chunk_size, self.overlap = chunk_size, overlap
         self.retriever: HybridRetriever | None = None
@@ -52,8 +44,12 @@ class RAGPipeline:
     def ask(self, question: str, k: int = 4, mode: str = "hybrid") -> Answer:
         if not self.retriever:
             raise RuntimeError("Call ingest() first")
-        sources = self.retriever.search(question, k=k, mode=mode)
-        if not sources:
-            return Answer("I don't know based on the provided document.", [])
-        context = "\n\n".join(f"[{i+1}] (p.{c.page}) {c.text}" for i, c in enumerate(sources))
-        return Answer(self.llm.generate(PROMPT.format(context=context, question=question)), sources)
+        found = self.retriever.search(question, k=k, mode=mode)
+        if not found:
+            return Answer(REFUSAL, [], refused=True)  # nothing to read, so don't spend an LLM call
+        sources = fit_passages(question, found, self.llm.context_window, self.llm.max_output_tokens)
+        reply = self.llm.generate(SYSTEM_PROMPT, build_prompt(question, sources))
+        problems = find_problems(reply.text, len(sources), reply.cut_off)
+        if len(sources) < len(found):
+            problems.append(f"Only {len(sources)} of {len(found)} passages fit in the model's context window.")
+        return Answer(reply.text, sources, is_refusal(reply.text), problems)
