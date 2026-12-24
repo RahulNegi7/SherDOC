@@ -1,0 +1,10 @@
+[
+ {"question": "Which bean has more caffeine, Arabica or Robusta?", "answer_snippet": "twice as much caffeine"},
+ {"question": "What grind do I need for a French press?", "answer_snippet": "French press needs a coarse grind"},
+ {"question": "What temperature should the water be?", "answer_snippet": "between 92 and 96 degrees"},
+ {"question": "Why does coffee taste bitter if the grind is too fine?", "answer_snippet": "over-extracted cup"},
+ {"question": "What is the recommended coffee to water ratio?", "answer_snippet": "1 to 16 ratio"},
+ {"question": "How long should I steep a French press?", "answer_snippet": "steep for four minutes"},
+ {"question": "Can I store coffee in the freezer?", "answer_snippet": "Do not keep coffee in the freezer"},
+ {"question": "How long do whole beans stay fresh?", "answer_snippet": "two to four weeks after roasting"}
+]
