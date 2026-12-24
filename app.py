@@ -29,6 +29,8 @@ if "pipe" in st.session_state:
     if q:
         ans = st.session_state.pipe.ask(q, k=k, mode=mode)
         st.markdown(ans.text)
-        with st.expander("Sources"):
+        for problem in ans.problems:
+            st.warning(problem)
+        with st.expander("Passages the model read"):
             for i, c in enumerate(ans.sources, 1):
                 st.markdown(f"**[{i}] {c.source}, page {c.page}**\n\n{c.text}")

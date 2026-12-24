@@ -9,13 +9,16 @@ Ask questions about a document you give it (PDF, Markdown or TXT) and get answer
 ```
 document -> pages -> overlap-aware chunks -> embeddings + BM25 index
 question -> dense search + BM25 search -> Reciprocal Rank Fusion -> top-k passages
-         -> prompt (answer only from context, cite [n], say "I don't know" otherwise) -> LLM -> cited answer
+         -> prompt (answer only from context, cite [n], say "I don't know" otherwise) -> LLM
+         -> check refusal, citation numbers and cut-off -> cited answer, with warnings if a check fails
 ```
 
 - **Chunking:** recursive splitting (paragraph, line, sentence, word) with overlap, keeping source and page numbers.
 - **Hybrid retrieval:** vector similarity (local sentence-transformers embeddings) plus BM25 keyword search, merged with RRF.
-- **Grounded generation:** the prompt restricts the model to the retrieved passages and requires citations.
-- **Swappable LLM:** Gemini (default), Ollama (local) or a stub for tests, with `--temperature` (default 0.1) and `--max-tokens` options. Retrieval needs no API key.
+- **Grounded generation:** the prompt tells the model to use only the retrieved passages, cite them, and reply with one fixed "I don't know" sentence when they hold no answer.
+- **Answer checks:** code warns when an answer cites nothing, cites a passage that does not exist, or was cut off.
+- **Context-window check:** if the prompt might not fit, the lowest-ranked passages are left out and the user is told.
+- **Swappable LLM:** Gemini (default, `gemini-3.5-flash-lite`), Ollama (local, `llama3.2`) or a stub for tests. Change the model with `--model` and the answer limit with `--max-tokens` (default 1024). `--temperature` (default 0.1) works with Ollama only. Retrieval needs no API key.
 - **Evaluation:** `sherdoc.evaluate` compares dense, BM25 and hybrid retrieval (hit@k, MRR) on your own question set.
 
 ## Run it
@@ -103,7 +106,29 @@ The questions were written by an AI assistant that had read the document, so the
 python -m sherdoc.retrieval_experiment --doc NIST.AI.100-1.pdf --eval eval/nist_ai_rmf_questions.json
 ```
 
+## Generation
+
+- **Temperature does nothing on Gemini.** Google's documentation says [Gemini 3.5 Flash-Lite and later ignore it](https://ai.google.dev/gemini-api/docs/whats-new-gemini-3.6), so SherDoc does not send it. Ollama does use it.
+- **Token counts are estimated**, at 3 characters per token. Over the 178 chunks of the NIST PDF, English text averaged 4.8 characters per token with the Qwen2.5 tokenizer, so the estimate is normally high, which is the safe direction. One chunk, on a table-of-contents page, was underestimated (265 against 293). Text in other languages could be too.
+- **Max tokens includes Gemini's thinking tokens**, so a low limit can cut off an answer or leave it empty.
+
+A first check, not an evaluation: 8 questions on the NIST PDF, each asked once, with Llama 3.2 3B (4-bit, in Ollama), hybrid search, k=4 and temperature 0.1.
+
+| Question type | Count | Result |
+|---|---|---|
+| Answer is in the retrieved passages | 4 | 4 answered, each citing passage 1; an AI assistant compared them with the document text and found them correct |
+| Answer is in the document but retrieval misses it | 1 | refused |
+| Answer is not in the document | 3 | 3 refused |
+
+The refusal on the missed question is a retrieval failure: the document has the answer, but the model never saw it.
+
+With Gemini, only two live questions have been tried, by the project author: "What is residual risk?" was answered with citations to PDF pages 13 and 37, and "Who won the 2022 FIFA World Cup?" was refused. How SherDoc handles cut-off and blocked Gemini replies was only checked against a fake local server.
+
 ## Limits
+
+- The citation check proves that a cited passage exists, not that it supports the sentence. A document with its own numbered references, such as [2], could also confuse it.
+- The prompt tells the model to ignore instructions inside documents. That lowers the risk of prompt injection but does not remove it.
+- On Gemini's free tier, Google [uses your data to improve its products](https://ai.google.dev/gemini-api/docs/pricing?hl=en). Use Ollama for private documents.
 
 - Scanned PDFs (images) are not supported; there is no OCR.
 - The index lives in memory and is rebuilt on each run.

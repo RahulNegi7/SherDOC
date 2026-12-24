@@ -58,7 +58,8 @@ def test_end_to_end_retrieval_and_stub_answer():
     assert pipe.ingest(DOC) > 3
     ans = pipe.ask("What temperature should the water be?")
     assert any("92 and 96" in c.text for c in ans.sources)
-    assert ans.text
+    # The stub repeats passage 1, which shows that the passages reach the LLM.
+    assert ans.sources[0].text[:40].replace("\n", " ") in ans.text
 
 
 def test_eval_runs_and_hybrid_is_reasonable():
