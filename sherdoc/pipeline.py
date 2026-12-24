@@ -41,14 +41,16 @@ class RAGPipeline:
         self.retriever = HybridRetriever(self.chunks, self.embedder)
         return len(self.chunks)
 
-    def ask(self, question: str, k: int = 4, mode: str = "hybrid") -> Answer:
+    def ask(self, question: str, k: int = 4, mode: str = "hybrid",
+            system_prompt: str = SYSTEM_PROMPT) -> Answer:
         if not self.retriever:
             raise RuntimeError("Call ingest() first")
         found = self.retriever.search(question, k=k, mode=mode)
         if not found:
             return Answer(REFUSAL, [], refused=True)  # nothing to read, so don't spend an LLM call
-        sources = fit_passages(question, found, self.llm.context_window, self.llm.max_output_tokens)
-        reply = self.llm.generate(SYSTEM_PROMPT, build_prompt(question, sources))
+        sources = fit_passages(question, found, self.llm.context_window, self.llm.max_output_tokens,
+                               system_prompt)
+        reply = self.llm.generate(system_prompt, build_prompt(question, sources))
         problems = find_problems(reply.text, len(sources), reply.cut_off)
         if len(sources) < len(found):
             problems.append(f"Only {len(sources)} of {len(found)} passages fit in the model's context window.")

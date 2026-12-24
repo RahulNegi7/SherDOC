@@ -1,0 +1,22 @@
+[
+ {"question": "What is residual risk?", "answer": "Residual risk is the risk that remains after risk treatment [1].", "supported": true},
+ {"question": "What is residual risk?", "answer": "Residual risk is the risk that exists before any risk treatment is applied [1].", "supported": false},
+ {"question": "How do explainability and interpretability differ?", "answer": "Explainability is about the mechanisms underlying an AI system's operation, while interpretability is about the meaning of its output [1].", "supported": true},
+ {"question": "How do explainability and interpretability differ?", "answer": "Interpretability is about the mechanisms underlying an AI system's operation, while explainability is about the meaning of its output [1].", "supported": false},
+ {"question": "What are the three major categories of AI bias?", "answer": "The three categories are systemic bias, computational and statistical bias, and human-cognitive bias [1].", "supported": true},
+ {"question": "What are the three major categories of AI bias?", "answer": "The three categories are systemic bias, computational and statistical bias, and gender bias [1].", "supported": false},
+ {"question": "Which function do most users start with after GOVERN?", "answer": "Most users would start with the MAP function [1].", "supported": true},
+ {"question": "Which function do most users start with after GOVERN?", "answer": "Most users would start with the MEASURE function [1].", "supported": false},
+ {"question": "What does risk tolerance mean?", "answer": "It is how ready an organization or AI actor is to bear risk in order to achieve its objectives [1].", "supported": true},
+ {"question": "What does risk tolerance mean?", "answer": "It is how ready an organization or AI actor is to bear risk in order to achieve its objectives [1]. The AI RMF sets a maximum tolerance that every organization must follow [1].", "supported": false},
+ {"question": "What are common security concerns for AI systems?", "answer": "Common concerns are adversarial examples, data poisoning, and the theft of models, training data or other intellectual property through system endpoints [1].", "supported": true},
+ {"question": "What are common security concerns for AI systems?", "answer": "Common concerns are adversarial examples, data poisoning, and ransomware attacks on hospitals [1].", "supported": false},
+ {"question": "What is the downside of privacy techniques when there is little data?", "answer": "When data is sparse, privacy-enhancing techniques can make the system less accurate [1].", "supported": true},
+ {"question": "What is the downside of privacy techniques when there is little data?", "answer": "When data is sparse, privacy-enhancing techniques reduce accuracy by about 15 percent [1].", "supported": false},
+ {"question": "Why is it a bad idea to try to remove all negative risk?", "answer": "It can be counterproductive, because not all incidents and failures can be eliminated [1].", "supported": true},
+ {"question": "Why is it a bad idea to try to remove all negative risk?", "answer": "It is prohibited by federal law, because not all incidents and failures can be eliminated [1].", "supported": false},
+ {"question": "What does a Target Profile show?", "answer": "A Target Profile shows the outcomes needed to reach the desired AI risk management goals [1].", "supported": true},
+ {"question": "What does a Target Profile show?", "answer": "A Target Profile shows how AI is currently being managed and the related risks [1].", "supported": false},
+ {"question": "Give an example of an AI system that may not need a human watching over it.", "answer": "Models used to improve video compression may not require human oversight [1].", "supported": true},
+ {"question": "Give an example of an AI system that may not need a human watching over it.", "answer": "Models used to improve video compression and self-driving cars may not require human oversight [1].", "supported": false}
+]
