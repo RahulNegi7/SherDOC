@@ -1,0 +1,8 @@
+pypdf
+rank-bm25
+numpy
+scikit-learn
+sentence-transformers
+google-genai
+streamlit
+pytest
