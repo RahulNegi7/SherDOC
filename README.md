@@ -120,7 +120,9 @@ A first check, not an evaluation: 8 questions on the NIST PDF, each asked once, 
 | Answer is in the document but retrieval misses it | 1 | refused |
 | Answer is not in the document | 3 | 3 refused |
 
-The refusal on the missed question is a retrieval failure: the document has the answer, but the model never saw it. Gemini has not been tested with a real API key yet; its request and reply handling was only checked against a fake local server.
+The refusal on the missed question is a retrieval failure: the document has the answer, but the model never saw it.
+
+With Gemini, only two live questions have been tried, by the project author: "What is residual risk?" was answered with citations to PDF pages 13 and 37, and "Who won the 2022 FIFA World Cup?" was refused. How SherDoc handles cut-off and blocked Gemini replies was only checked against a fake local server.
 
 ## Limits
 

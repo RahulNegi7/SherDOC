@@ -23,6 +23,8 @@ def main():
         print("\n" + ans.text)
         for problem in ans.problems:
             print(f"  WARNING: {problem}")
+        if ans.sources:  # not "Sources": a refusal, or an answer citing only [1], did not use them all
+            print("\nPassages the model read:")
         for i, c in enumerate(ans.sources, 1):
             print(f"  [{i}] {c.source} p.{c.page}: {c.text[:90]!r}...")
 
