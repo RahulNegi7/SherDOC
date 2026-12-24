@@ -37,10 +37,47 @@ Use Ollama instead of Gemini with `--llm ollama` (needs `ollama serve` and a pul
 ```json
 [{"question": "What temperature should the water be?", "answer_snippet": "between 92 and 96 degrees"}]
 ```
-A question counts as a hit if a retrieved passage contains `answer_snippet`.
+A question counts as a hit if a retrieved passage contains `answer_snippet`. Only letters and digits are compared, because PDF text has line breaks and end-of-line hyphens.
+
+## Chunk size and overlap experiment
+
+Document: NIST, *Artificial Intelligence Risk Management Framework (AI RMF 1.0)*, [NIST AI 100-1](https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.100-1.pdf), January 2023 (48 PDF pages). Download it yourself; it is not stored in this repo.
+
+Questions: 20 in `eval/nist_ai_rmf_questions.json`, drafted with an AI assistant. Each has the exact phrase that answers it. `page` is the PDF page, not the printed page number.
+
+| Chunk size | Overlap | Chunks | hit@4 | MRR@4 | Hit in 3200 chars | Answers cut |
+|---|---|---|---|---|---|---|
+| 200 | 0 | 645 | 9/20 | 0.42 | 9/20 | 10 |
+| 200 | 30 | 943 | 6/20 | 0.24 | 8/20 | 10 |
+| 200 | 60 | 1090 | 7/20 | 0.27 | 12/20 | 6 |
+| 400 | 0 | 314 | 18/20 | 0.78 | 18/20 | 2 |
+| 400 | 60 | 367 | 14/20 | 0.56 | 15/20 | 4 |
+| 400 | 120 | 420 | 17/20 | 0.79 | 18/20 | 1 |
+| 800 | 0 | 162 | 19/20 | 0.76 | 19/20 | 0 |
+| **800** | **120** | 178 | 19/20 | 0.81 | 19/20 | 0 |
+| 800 | 240 | 205 | 18/20 | 0.76 | 18/20 | 0 |
+| 1600 | 0 | 88 | 18/20 | 0.84 | 17/20 | 0 |
+| 1600 | 240 | 97 | 19/20 | 0.92 | 18/20 | 0 |
+| 1600 | 480 | 106 | 18/20 | 0.78 | 18/20 | 0 |
+
+How it was measured: hybrid search with all-MiniLM-L6-v2 embeddings. This run used the ONNX copy of that model, so scores from the `sentence-transformers` version may differ slightly. "Hit in 3200 chars" gives every setting the same amount of retrieved text, because four large chunks hold more text than four small ones. "Answers cut" counts phrases that no single chunk holds in full.
+
+What we learned:
+
+- **200 characters is too small.** Half the answers were cut in two at overlap 0.
+- **A small overlap can hurt.** The PDF text splits into lines, and overlap uses up room in the chunk. At size 200, overlap 30 often left room for one new line instead of two, so there were more chunks and more cuts to go wrong.
+- **800 with overlap 120 stays the default.** It cut no answers and found 19 of 20, but overlap 0 also found 19 of 20, so this test does not show that overlap helps at 800.
+- **1600 is not clearly better.** With overlap 0, 52 of its 88 chunks are longer than the 256 word pieces the embedding model reads, so the end of those chunks is ignored by dense search.
+- **20 questions is a small test.** One question is 5 percentage points, so differences of one or two questions are not meaningful.
+
+Run it (add `--mode dense` or `--mode bm25` to test one search type):
+
+```bash
+python -m sherdoc.chunk_experiment --doc NIST.AI.100-1.pdf --eval eval/nist_ai_rmf_questions.json
+```
 
 ## Limits
 
 - Scanned PDFs (images) are not supported; there is no OCR.
 - The index lives in memory and is rebuilt on each run.
-- No reranker yet; the sample evaluation set is small and only shows the harness works. Measure on your own documents.
+- No reranker yet. The coffee sample only shows that the evaluation runs; the chunking experiment above uses one document and 20 questions, so measure on your own documents.

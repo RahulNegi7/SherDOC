@@ -1,0 +1,22 @@
+[
+ {"question": "What two things is risk a function of when looking at a negative impact?", "answer_snippet": "the negative impact, or magnitude of harm, that would arise if the circumstance or event occurs and 2) the likelihood of occurrence", "page": 9},
+ {"question": "What does risk tolerance mean?", "answer_snippet": "readiness to bear the risk in order to achieve its objectives", "page": 12},
+ {"question": "Why is it a bad idea to try to remove all negative risk?", "answer_snippet": "can be counterproductive in practice because not all incidents and failures can be eliminated", "page": 12},
+ {"question": "When should an organization stop developing or deploying an AI system?", "answer_snippet": "development and deployment should cease in a safe manner until risks can be sufficiently managed", "page": 13},
+ {"question": "What is residual risk?", "answer_snippet": "defined as risk remaining after risk treatment", "page": 13},
+ {"question": "Why can laboratory measurements of AI risk be misleading?", "answer_snippet": "these measurements may differ from risks that emerge in operational, real-world settings", "page": 11},
+ {"question": "What are the characteristics of trustworthy AI systems?", "answer_snippet": "valid and reliable, safe, secure and resilient, accountable and transparent, explainable and interpretable, privacy-enhanced, and fair with harmful bias managed", "page": 17},
+ {"question": "How is accuracy defined?", "answer_snippet": "closeness of results of observations, computations, or estimates to the true values or the values accepted as being true", "page": 19},
+ {"question": "What does robustness mean for a system?", "answer_snippet": "ability of a system to maintain its level of performance under a variety of circumstances", "page": 19},
+ {"question": "Which safety risks need to be handled first?", "answer_snippet": "Safety risks that pose a potential risk of serious injury or death call for the most urgent prioritization", "page": 19},
+ {"question": "What are common security concerns for AI systems?", "answer_snippet": "adversarial examples, data poisoning, and the exfiltration of models, training data, or other intellectual property", "page": 20},
+ {"question": "How is resilience different from security?", "answer_snippet": "resilience is the ability to return to normal function after an unexpected adverse event, security includes resilience but also encompasses protocols to avoid, protect against, respond to, or recover from attacks", "page": 20},
+ {"question": "How do explainability and interpretability differ?", "answer_snippet": "Explainability refers to a representation of the mechanisms underlying AI systems' operation, whereas interpretability refers to the meaning of AI systems' output", "page": 21},
+ {"question": "What is the downside of privacy techniques when there is little data?", "answer_snippet": "privacy-enhancing techniques can result in a loss in accuracy", "page": 22},
+ {"question": "What are the three major categories of AI bias?", "answer_snippet": "systemic, computational and statistical, and human-cognitive", "page": 23},
+ {"question": "What are the four functions of the AI RMF Core?", "answer_snippet": "the Core is composed of four functions: GOVERN, MAP, MEASURE, and MANAGE", "page": 25},
+ {"question": "Which function do most users start with after GOVERN?", "answer_snippet": "most users of the AI RMF would start with the MAP function", "page": 26},
+ {"question": "What does a Target Profile show?", "answer_snippet": "A Target Profile indicates the outcomes needed to achieve the desired or target AI risk management goals", "page": 38},
+ {"question": "Why might an AI model need more upkeep than ordinary software?", "answer_snippet": "AI systems may require more frequent maintenance and triggers for conducting corrective maintenance due to data, model, or concept drift", "page": 43},
+ {"question": "Give an example of an AI system that may not need a human watching over it.", "answer_snippet": "models used to improve video compression", "page": 45}
+]
