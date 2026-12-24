@@ -11,12 +11,26 @@ ROOT = Path(__file__).resolve().parent.parent
 DOC = str(ROOT / "sample_docs" / "coffee_guide.md")
 
 
-def test_chunks_respect_size_and_overlap():
-    text = "\n\n".join(f"Paragraph {i}. " + "word " * 60 for i in range(10))
-    chunks = chunk_pages([Page(text, "a.txt", 1)], chunk_size=400, overlap=80)
+def numbered_words_page():
+    # Every word is unique, so a match between two chunks can only come from overlap.
+    return Page(" ".join(f"word{i}" for i in range(300)), "a.txt", 1)
+
+
+def test_each_chunk_starts_with_the_end_of_the_previous_one():
+    chunks = chunk_pages([numbered_words_page()], chunk_size=400, overlap=80)
     assert len(chunks) > 3
     assert all(len(c.text) <= 400 + 80 for c in chunks)
-    assert chunks[1].text[:40] in chunks[0].text + chunks[1].text  # overlap carried
+    for previous, current in zip(chunks, chunks[1:]):
+        # Check 60 of the 80 characters, because strip() can remove spaces at the edges.
+        assert previous.text[-60:] in current.text[:80]
+
+
+def test_zero_overlap_repeats_nothing():
+    page = numbered_words_page()
+    chunks = chunk_pages([page], chunk_size=400, overlap=0)
+    assert all(len(c.text) <= 400 for c in chunks)
+    # Joining the chunks gives back the original text: nothing lost, nothing repeated.
+    assert " ".join(c.text for c in chunks) == page.text
 
 
 def test_chunk_keeps_metadata():
