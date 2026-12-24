@@ -76,8 +76,35 @@ Run it (add `--mode dense` or `--mode bm25` to test one search type):
 python -m sherdoc.chunk_experiment --doc NIST.AI.100-1.pdf --eval eval/nist_ai_rmf_questions.json
 ```
 
+## Retrieval comparison
+
+Same document, 20 questions and embedding model (ONNX copy) as above, with 800-character chunks and overlap 120 (178 chunks).
+
+| Search | hit@1 | hit@2 | hit@4 | hit@8 | MRR@8 |
+|---|---|---|---|---|---|
+| dense | 11/20 | 13/20 | 17/20 | 19/20 | 0.68 |
+| bm25 | 12/20 | 14/20 | 18/20 | 19/20 | 0.72 |
+| **hybrid** | 14/20 | 17/20 | 19/20 | 19/20 | 0.81 |
+
+hit@k is the number of questions whose answer phrase is in the top k chunks. MRR averages 1/position of the first chunk that has it, so it rewards ranking the answer higher.
+
+What we learned:
+
+- **Hybrid stays the default, but its lead is small.** At k=4 it found one more answer than BM25 and two more than dense. With 20 questions that is not proof that it is better in general.
+- **Hybrid can also hurt.** For "Which safety risks need to be handled first?" dense ranked the answer 1st and BM25 left it out of its top 8, so hybrid put it 3rd.
+- **Hybrid needs two decent searches.** With the word-hashing embedder used in tests (`--embedder hashing`) in place of the real model, dense fell to 10/20 at k=4 and pulled hybrid down to 15/20, below BM25 alone at 18/20.
+- **One question fails in every mode at k=4:** "When should an organization stop developing or deploying an AI system?" The document says development "should cease in a safe manner", inside a passage mostly about prioritising risks. BM25 ranked it 8th; dense and hybrid left it out of their top 8.
+- **k stays at 4.** For hybrid, k=8 found no more answers and sends about twice as much text to the LLM.
+- **Tried and not kept:** removing common words ("the", "should") from BM25. Hybrid hit@4 did not improve (18/20 or 19/20, depending on the word list). This was a one-off trial and its code is not in the repo.
+
+The questions were written by an AI assistant that had read the document, so they may share more words with it than real questions would. That would favour BM25.
+
+```bash
+python -m sherdoc.retrieval_experiment --doc NIST.AI.100-1.pdf --eval eval/nist_ai_rmf_questions.json
+```
+
 ## Limits
 
 - Scanned PDFs (images) are not supported; there is no OCR.
 - The index lives in memory and is rebuilt on each run.
-- No reranker yet. The coffee sample only shows that the evaluation runs; the chunking experiment above uses one document and 20 questions, so measure on your own documents.
+- No reranker yet. The coffee sample only shows that the evaluation runs; the experiments above use one document and 20 questions, so measure on your own documents.
