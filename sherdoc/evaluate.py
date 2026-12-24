@@ -3,8 +3,17 @@ Eval file (JSON): [{"question": "...", "answer_snippet": "text that must appear 
 """
 import argparse
 import json
+import re
 
 from .pipeline import RAGPipeline
+
+
+def contains_snippet(text: str, snippet: str) -> bool:
+    """Compare letters and digits only, because PDF text has line breaks and
+    end-of-line hyphens ("Nonethe-\\nless") that a plain substring check trips on."""
+    def simplify(s: str) -> str:
+        return re.sub(r"[^a-z0-9]", "", s.lower())
+    return simplify(snippet) in simplify(text)
 
 
 def evaluate(pipe: RAGPipeline, items: list[dict], k: int = 4) -> dict:
@@ -13,8 +22,7 @@ def evaluate(pipe: RAGPipeline, items: list[dict], k: int = 4) -> dict:
         hits, rr = 0, 0.0
         for it in items:
             got = pipe.retriever.search(it["question"], k=k, mode=mode)
-            snippet = it["answer_snippet"].lower()
-            pos = next((i for i, c in enumerate(got) if snippet in c.text.lower()), None)
+            pos = next((i for i, c in enumerate(got) if contains_snippet(c.text, it["answer_snippet"])), None)
             if pos is not None:
                 hits += 1
                 rr += 1.0 / (pos + 1)
