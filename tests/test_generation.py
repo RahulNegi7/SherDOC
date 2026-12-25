@@ -59,6 +59,7 @@ def test_good_answer_and_refusal_have_no_problems():
     ("Water is wet.", False, "cites no passage"),
     ("Water is wet [1][9].", False, "do not exist: [9]"),
     ("Water is wet [0].", False, "do not exist: [0]"),
+    ("Water is wet [1].\n\n" + REFUSAL, False, "also says it does not know"),
     ("Water is [1]", True, "cut off"),
     ("", False, "no text"),
 ])

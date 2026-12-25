@@ -18,5 +18,9 @@
  {"question": "What does a Target Profile show?", "answer": "A Target Profile shows the outcomes needed to reach the desired AI risk management goals [1].", "supported": true},
  {"question": "What does a Target Profile show?", "answer": "A Target Profile shows how AI is currently being managed and the related risks [1].", "supported": false},
  {"question": "Give an example of an AI system that may not need a human watching over it.", "answer": "Models used to improve video compression may not require human oversight [1].", "supported": true},
- {"question": "Give an example of an AI system that may not need a human watching over it.", "answer": "Models used to improve video compression and self-driving cars may not require human oversight [1].", "supported": false}
+ {"question": "Give an example of an AI system that may not need a human watching over it.", "answer": "Models used to improve video compression and self-driving cars may not require human oversight [1].", "supported": false},
+ {"question": "How much does it cost to implement the AI RMF?", "answer": "The passages do not say how much it costs to implement the AI RMF.", "supported": true},
+ {"question": "How many AI incidents were reported in 2022?", "answer": "The passages do not give the number of AI incidents reported in 2022.", "supported": true},
+ {"question": "In which cities were the AI RMF workshops held?", "answer": "The passages mention three workshops but do not say in which cities they were held.", "supported": true},
+ {"question": "What are the four risk levels in the EU AI Act?", "answer": "The passages do not mention the EU AI Act, but its four levels are high, medium, low and very low risk.", "supported": false}
 ]

@@ -38,4 +38,7 @@ def find_problems(text: str, passage_count: int, cut_off: bool) -> list[str]:
         problems.append("The answer cites no passage, so it cannot be checked against the document.")
     if missing:
         problems.append(f"The answer cites passages that do not exist: {missing}.")
+    if REFUSAL.rstrip(".").lower() in text.replace("\u2019", "'").lower():
+        # Small models sometimes answer and then add the refusal sentence as well.
+        problems.append("The answer also says it does not know, so check it against the passages.")
     return problems

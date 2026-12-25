@@ -63,14 +63,15 @@ def test_summary_counts_by_hand(tmp_path):
         answer("b", "Wrong.", problems=["cites no passage"]),
         answer("c", REFUSAL, refused=True),                    # false refusal
         answer("d", REFUSAL, answerable=False, refused=True),  # correct refusal
-        answer("e", "Made up [1].", answerable=False),         # should have refused
+        answer("e", "Made up [1].", answerable=False),         # should have refused, never judged
+        answer("f", "Vague [1]."),
     ]
     verdicts = ResultFile(tmp_path / "v.jsonl")
-    for question, text, supported in [("a", "Right [1].", True), ("b", "Wrong.", False), ("e", "Made up [1].", None)]:
+    for question, text, supported in [("a", "Right [1].", True), ("b", "Wrong.", False), ("f", "Vague [1].", None)]:
         verdicts.add({"question": question, "answer": text, "supported": supported})
     assert summarise(answers, verdicts) == {
-        "answered": 2, "answerable": 3, "refused": 1, "unanswerable": 2,
-        "faithful": 1, "given": 3, "unclear": 1, "warnings": 1}
+        "given": 3, "answerable": 4, "refused": 1, "unanswerable": 2,
+        "faithful": 1, "unclear": 1, "warnings": 1}
 
 
 def test_count_changed_separates_wording_from_flips():
@@ -83,7 +84,7 @@ def test_count_changed_separates_wording_from_flips():
 def test_each_experiment_changes_one_thing():
     prompts, temperatures = get_settings("prompts"), get_settings("temperature")
     assert {s["prompt"] for s in prompts} == set(PROMPT_VARIANTS) and {s["temperature"] for s in prompts} == {0.0}
-    assert {s["prompt"] for s in temperatures} == {"current"} and len(temperatures) == 9
+    assert {s["prompt"] for s in temperatures} == {"current"} and len(temperatures) == 6
 
 
 def test_collect_uses_each_setting_and_skips_saved_answers(pipe, tmp_path):

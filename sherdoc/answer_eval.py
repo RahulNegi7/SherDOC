@@ -3,7 +3,7 @@
 Run one experiment at a time (needs `ollama serve` and both models pulled):
     python -m sherdoc.answer_eval judge --doc file.pdf
     python -m sherdoc.answer_eval prompts --doc file.pdf
-    python -m sherdoc.answer_eval temperature --doc file.pdf
+    python -m sherdoc.answer_eval temperature --doc file.pdf --every 2
 
 Answers and verdicts are saved in eval/results/. Running the same command again continues
 where it stopped. Delete the file there to start again.
@@ -18,7 +18,7 @@ from .llm import get_llm
 from .pipeline import RAGPipeline
 from .prompting import PROMPT_VARIANTS
 
-TEMPERATURES = [0.0, 0.1, 1.0]
+TEMPERATURES = [0.0, 1.0]  # the most repeatable setting against a clearly random one
 REPEATS = 3  # the same question again, to see how much the answer changes
 
 
@@ -72,8 +72,8 @@ def collect_answers(pipe: RAGPipeline, questions: list[dict], settings: list[dic
 
 
 def judge_all(pipe: RAGPipeline, judge_llm, answers: list[dict], verdicts: ResultFile) -> None:
-    """Judge every answer that is not a refusal. The same text is judged only once."""
-    todo = [a for a in answers if not a["refused"]]
+    """Judge the answers to answerable questions. The same text is judged only once."""
+    todo = [a for a in answers if a["answerable"] and not a["refused"]]
     for number, a in enumerate(todo, 1):
         if verdicts.find(question=a["question"], answer=a["answer"]):
             continue
@@ -85,16 +85,16 @@ def judge_all(pipe: RAGPipeline, judge_llm, answers: list[dict], verdicts: Resul
 
 
 def summarise(answers: list[dict], verdicts: ResultFile) -> dict:
-    """Counts for one setting. Refusals are left out of faithfulness, because they claim nothing."""
+    """Counts for one setting. Faithfulness covers only the questions the document answers:
+    refusals claim nothing, and any answer to an unanswerable question is already a failure."""
     answerable = [a for a in answers if a["answerable"]]
     unanswerable = [a for a in answers if not a["answerable"]]
-    given = [a for a in answers if not a["refused"]]
+    given = [a for a in answerable if not a["refused"]]
     verdict_list = [verdicts.find(question=a["question"], answer=a["answer"])["supported"] for a in given]
     return {
-        "answered": sum(not a["refused"] for a in answerable), "answerable": len(answerable),
+        "given": len(given), "answerable": len(answerable),
         "refused": sum(a["refused"] for a in unanswerable), "unanswerable": len(unanswerable),
-        "faithful": verdict_list.count(True), "given": len(given),
-        "unclear": verdict_list.count(None),
+        "faithful": verdict_list.count(True), "unclear": verdict_list.count(None),
         "warnings": sum(bool(a["problems"]) for a in answers),
     }
 
@@ -115,11 +115,11 @@ def print_table(experiment: str, answers: list[dict], verdicts: ResultFile) -> N
     for a in answers:
         groups[a[column]].append(a)
     print(f"\n| {column.capitalize()} | Answered (document has it) | Refused (document lacks it) "
-          "| Faithful, of answers given | Unclear verdicts | Answers with a warning |")
+          "| Faithful, of those answered | Unclear verdicts | Answers with a warning |")
     print("|---|---|---|---|---|---|")
     for name, group in groups.items():
         s = summarise(group, verdicts)
-        print(f"| {name} | {s['answered']}/{s['answerable']} | {s['refused']}/{s['unanswerable']} "
+        print(f"| {name} | {s['given']}/{s['answerable']} | {s['refused']}/{s['unanswerable']} "
               f"| {s['faithful']}/{s['given']} | {s['unclear']} | {s['warnings']} |")
     if experiment == "temperature":
         print(f"\nOver {REPEATS} runs of each question:")
@@ -152,6 +152,7 @@ def main():
     ap.add_argument("--answerable", default="eval/nist_ai_rmf_questions.json")
     ap.add_argument("--unanswerable", default="eval/nist_ai_rmf_unanswerable.json")
     ap.add_argument("--judge-examples", default="eval/judge_check.json")
+    ap.add_argument("--every", type=int, default=1, help="use every Nth question, for a quicker run")
     ap.add_argument("--model", default="llama3.2", help="Ollama model that answers")
     ap.add_argument("--judge-model", default="qwen2.5:7b", help="Ollama model that judges; use a different one")
     ap.add_argument("--out", default="eval/results", help="folder for answers and verdicts")
@@ -165,8 +166,8 @@ def main():
         return
     answers = ResultFile(Path(args.out) / f"{args.experiment}_answers.jsonl")
     verdicts = ResultFile(Path(args.out) / "verdicts.jsonl")
-    collect_answers(pipe, load_questions(args.answerable, args.unanswerable),
-                    get_settings(args.experiment), answers)
+    questions = load_questions(args.answerable, args.unanswerable)[::args.every]
+    collect_answers(pipe, questions, get_settings(args.experiment), answers)
     judge_all(pipe, judge_llm, answers.rows, verdicts)
     print_table(args.experiment, answers.rows, verdicts)
 
