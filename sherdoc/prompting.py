@@ -13,6 +13,19 @@ Rules:
 - If the passages do not contain the answer, reply with exactly this sentence and nothing else: {REFUSAL}"""
 
 
+# Other system prompts, kept only so that the evaluation can compare them with the one above.
+PROMPT_VARIANTS = {
+    # No refusal rule: shows what that rule is worth.
+    "basic": "Answer the question using the numbered passages in the user's message. "
+             "Cite the passages you used, like [1] or [2][3], after each claim.",
+    "current": SYSTEM_PROMPT,
+    # Warns about the hard case: passages on the right topic that do not hold the answer.
+    "strict": SYSTEM_PROMPT + """
+- Passages can be about the same topic as the question without answering it. That does not count as an answer.
+- Every fact in your reply must be stated in a passage. Do not guess, and do not add examples of your own.""",
+}
+
+
 def build_prompt(question: str, passages: list[Chunk]) -> str:
     context = "\n\n".join(f"[{number}] (page {p.page}) {p.text}" for number, p in enumerate(passages, 1))
     return f"Passages:\n{context}\n\nQuestion: {question}"
@@ -24,11 +37,12 @@ def estimate_tokens(text: str) -> int:
     return len(text) // 3 + 1
 
 
-def fit_passages(question: str, passages: list[Chunk], context_window: int, max_output_tokens: int) -> list[Chunk]:
+def fit_passages(question: str, passages: list[Chunk], context_window: int, max_output_tokens: int,
+                 system_prompt: str = SYSTEM_PROMPT) -> list[Chunk]:
     """Drop the lowest-ranked passages until the prompt, plus room for the answer, fits."""
     room_for_prompt = context_window - max_output_tokens
     kept = list(passages)  # best first, so the last one is the least relevant
-    while kept and estimate_tokens(SYSTEM_PROMPT + build_prompt(question, kept)) > room_for_prompt:
+    while kept and estimate_tokens(system_prompt + build_prompt(question, kept)) > room_for_prompt:
         kept.pop()
     if passages and not kept:
         raise ValueError("The question and one passage do not fit in the model's context window. "

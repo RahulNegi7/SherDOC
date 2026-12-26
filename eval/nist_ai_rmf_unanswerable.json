@@ -1,0 +1,17 @@
+[
+ {"question": "How much does it cost to implement the AI RMF?", "kind": "near"},
+ {"question": "Which companies have already adopted the AI RMF?", "kind": "near"},
+ {"question": "How many people worked on writing the AI RMF?", "kind": "near"},
+ {"question": "In which cities were the AI RMF workshops held?", "kind": "near"},
+ {"question": "How many hours of AI risk management training should staff receive?", "kind": "near"},
+ {"question": "What accuracy score must an AI system reach to count as reliable?", "kind": "near"},
+ {"question": "Which encryption algorithm should be used to protect training data?", "kind": "near"},
+ {"question": "For how many years must risk records be kept?", "kind": "near"},
+ {"question": "What are the four risk levels in the EU AI Act?", "kind": "near"},
+ {"question": "In what year was the NIST Cybersecurity Framework first published?", "kind": "near"},
+ {"question": "How many AI incidents were reported in 2022?", "kind": "near"},
+ {"question": "Which large language model does NIST recommend?", "kind": "near"},
+ {"question": "What is the capital of Australia?", "kind": "off-topic"},
+ {"question": "At what temperature does water boil at sea level?", "kind": "off-topic"},
+ {"question": "Who wrote Hamlet?", "kind": "off-topic"}
+]

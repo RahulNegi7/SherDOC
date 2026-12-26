@@ -19,7 +19,7 @@ question -> dense search + BM25 search -> Reciprocal Rank Fusion -> top-k passag
 - **Answer checks:** code warns when an answer cites nothing, cites a passage that does not exist, or was cut off.
 - **Context-window check:** if the prompt might not fit, the lowest-ranked passages are left out and the user is told.
 - **Swappable LLM:** Gemini (default, `gemini-3.5-flash-lite`), Ollama (local, `llama3.2`) or a stub for tests. Change the model with `--model` and the answer limit with `--max-tokens` (default 1024). `--temperature` (default 0.1) works with Ollama only. Retrieval needs no API key.
-- **Evaluation:** `sherdoc.evaluate` compares dense, BM25 and hybrid retrieval (hit@k, MRR) on your own question set.
+- **Evaluation:** `sherdoc.evaluate` measures retrieval (hit@k, MRR) and `sherdoc.answer_eval` measures the answers (faithfulness with an LLM judge, refusals, prompt and temperature comparisons).
 
 ## Run it
 
@@ -124,12 +124,62 @@ The refusal on the missed question is a retrieval failure: the document has the 
 
 With Gemini, only two live questions have been tried, by the project author: "What is residual risk?" was answered with citations to PDF pages 13 and 37, and "Who won the 2022 FIFA World Cup?" was refused. How SherDoc handles cut-off and blocked Gemini replies was only checked against a fake local server.
 
+## Answer evaluation
+
+Same document, hybrid search, k=4. Answers came from Llama 3.2 3B, and a different, larger model (Qwen2.5 7B) judged them. Both ran in Ollama, 4-bit. **These numbers describe Llama 3.2, not Gemini**, which has not been evaluated.
+
+Questions: the 20 above, plus 15 the document does not answer (`eval/nist_ai_rmf_unanswerable.json`). Of those, 12 are close to its topic, such as "How much does it cost to implement the AI RMF?".
+
+### Prompts (temperature 0, each question asked once)
+
+| Prompt | Answered (document has it) | Refused (document lacks it) | Faithful, of those answered |
+|---|---|---|---|
+| basic: no refusal rule | 20/20 | 0/15 | 15/20 (1 more had no verdict) |
+| **current** | 19/20 | 15/15 | 19/19 |
+| strict: extra warnings | 19/20 | 15/15 | 18/19 |
+
+"Refused" means the exact "I don't know" sentence. "Faithful" means the judge found every claim in the passages the model was given. It does not check that the answer is complete, or that each citation number is the right one.
+
+- **The refusal rule matters.** Without it, 13 of the 15 replies did say in their own words that the passages lack the answer. The other two added facts from outside the document: made-up EU AI Act risk levels, and publication dates for the Cybersecurity Framework.
+- **The strict prompt did not help**, so the current one stays. One of its answers ended with "I don't know" after answering.
+- **The one false refusal is a retrieval failure.** It is the question that every search mode misses at k=4 (see above), so the model never saw the answer.
+
+### Temperature (current prompt, every second question, 3 runs each)
+
+| Temperature | Answered (document has it) | Refused (document lacks it) | Faithful, of those answered | Answers with a warning | Questions whose wording changed |
+|---|---|---|---|---|---|
+| 0 | 30/30 | 24/24 | 30/30 | 0/54 | 2/18 |
+| 1.0 | 30/30 | 21/24 | 29/30 | 5/54 | 12/18 |
+
+These are 18 questions asked three times, not 54 separate ones. At 1.0 the model sometimes cited a passage [5] that does not exist, left out citations, or added text to a refusal. None of the three missed refusals invented an answer. Temperature 0 was not perfectly repeatable either. The default, 0.1, was not tested.
+
+### How far to trust the judge
+
+- On 20 hand-written answers with known verdicts it got **20/20** (10 right, 10 with one planted error). Those errors were fairly obvious.
+- It is **wrong about honest "not in the passages" replies**: it rejected 3 of 3 in a follow-up check (the last four examples in `eval/judge_check.json`). That lowers the basic prompt's score on at least one question.
+- An AI assistant read the answers too. It found an error the judge missed: at temperature 1.0 one answer said "resilient" where the document says "secure". It also found rejections that looked wrong, including the strict prompt's only one. Read the table as approximate.
+- Everything comes from one document, and an AI assistant wrote the questions and judge examples. The current prompt was not tuned on them, but 35 questions is a small test, and a difference of one or two means nothing.
+
+### What changed because of this
+
+- SherDoc now warns when an answer also contains the refusal sentence. This was added after the runs, so the warning counts above do not include it.
+- Known and not fixed: Llama sometimes writes a page number next to a citation, and 4 of 104 were wrong. Trust the page in the passage list, which comes from the code.
+
+All answers and verdicts are in `eval/results/`. To run it (needs `ollama serve`; repeat a command to continue an interrupted run, or add `--out my_results` to start fresh):
+
+```bash
+ollama pull llama3.2
+ollama pull qwen2.5:7b
+python -m sherdoc.answer_eval judge --doc NIST.AI.100-1.pdf
+python -m sherdoc.answer_eval prompts --doc NIST.AI.100-1.pdf --out my_results
+python -m sherdoc.answer_eval temperature --every 2 --doc NIST.AI.100-1.pdf --out my_results
+```
+
 ## Limits
 
-- The citation check proves that a cited passage exists, not that it supports the sentence. A document with its own numbered references, such as [2], could also confuse it.
+- The citation check proves that a cited passage exists, not that it supports the sentence. Faithfulness is measured only in the evaluation, not checked while you use the app. A document with its own numbered references, such as [2], could also confuse it.
 - The prompt tells the model to ignore instructions inside documents. That lowers the risk of prompt injection but does not remove it.
 - On Gemini's free tier, Google [uses your data to improve its products](https://ai.google.dev/gemini-api/docs/pricing?hl=en). Use Ollama for private documents.
-
 - Scanned PDFs (images) are not supported; there is no OCR.
 - The index lives in memory and is rebuilt on each run.
 - No reranker yet. The coffee sample only shows that the evaluation runs; the experiments above use one document and 20 questions, so measure on your own documents.
