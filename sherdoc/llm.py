@@ -1,7 +1,12 @@
-"""LLM backends. All expose generate(system, prompt) -> LLMReply, so they are interchangeable."""
+"""LLM backends. They are interchangeable, because all of them have the same two methods:
+generate() returns the whole LLMReply, and stream() yields it in pieces as the model writes it.
+"""
 import json
 import os
+import urllib.error
 import urllib.request
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 
 
@@ -9,6 +14,26 @@ from dataclasses import dataclass
 class LLMReply:
     text: str
     cut_off: bool = False  # True if the model stopped because it ran out of output tokens
+
+
+class LLMError(RuntimeError):
+    """The model could not answer. The message is safe to show to a user."""
+
+
+@contextmanager
+def readable_gemini_errors():
+    """Turn Google's errors into short messages, so the web page never shows a raw traceback."""
+    import httpx
+    from google.genai import errors
+
+    try:
+        yield
+    except errors.APIError as e:
+        if e.code == 429:
+            raise LLMError("Gemini's request limit is used up for now. Please try again later.") from e
+        raise LLMError(f"Gemini could not answer (error {e.code}). Please try again later.") from e
+    except httpx.TransportError as e:
+        raise LLMError("Could not reach Gemini. Check the internet connection.") from e
 
 
 class GeminiLLM:
@@ -23,22 +48,37 @@ class GeminiLLM:
 
         key = api_key or os.environ.get("GEMINI_API_KEY")
         if not key:
-            raise RuntimeError("Set GEMINI_API_KEY (free key: https://aistudio.google.com/apikey)")
+            raise LLMError("Set GEMINI_API_KEY (free key: https://aistudio.google.com/apikey)")
         self.client = genai.Client(api_key=key)
         self.model = model
         self.max_output_tokens = max_output_tokens
 
-    def generate(self, system: str, prompt: str) -> LLMReply:
+    def _request(self, system: str, prompt: str) -> dict:
         from google.genai import types
 
         config = types.GenerateContentConfig(
             system_instruction=system,
             max_output_tokens=self.max_output_tokens,  # also counts the model's thinking tokens
         )
-        response = self.client.models.generate_content(model=self.model, contents=prompt, config=config)
+        return {"model": self.model, "contents": prompt, "config": config}
+
+    @staticmethod
+    def _to_reply(response) -> LLMReply:
+        from google.genai import types
+
         # A blocked prompt has no candidates, and a blocked answer has no text.
         reason = response.candidates[0].finish_reason if response.candidates else None
-        return LLMReply((response.text or "").strip(), cut_off=reason == types.FinishReason.MAX_TOKENS)
+        return LLMReply(response.text or "", cut_off=reason == types.FinishReason.MAX_TOKENS)
+
+    def generate(self, system: str, prompt: str) -> LLMReply:
+        with readable_gemini_errors():
+            reply = self._to_reply(self.client.models.generate_content(**self._request(system, prompt)))
+        return LLMReply(reply.text.strip(), reply.cut_off)
+
+    def stream(self, system: str, prompt: str) -> Iterator[LLMReply]:
+        with readable_gemini_errors():
+            for part in self.client.models.generate_content_stream(**self._request(system, prompt)):
+                yield self._to_reply(part)
 
 
 class OllamaLLM:
@@ -50,18 +90,31 @@ class OllamaLLM:
         self.context_window = context_window
 
     def generate(self, system: str, prompt: str) -> LLMReply:
+        # The same request either way, so an answer does not depend on whether it was streamed.
+        parts = list(self.stream(system, prompt))
+        return LLMReply("".join(p.text for p in parts).strip(), any(p.cut_off for p in parts))
+
+    def stream(self, system: str, prompt: str) -> Iterator[LLMReply]:
         options = {
             "temperature": self.temperature,
             "num_predict": self.max_output_tokens,
             # Sent on every call so that Ollama really uses the size our own check assumes.
             "num_ctx": self.context_window,
         }
-        request_body = {"model": self.model, "system": system, "prompt": prompt, "stream": False, "options": options}
+        request_body = {"model": self.model, "system": system, "prompt": prompt, "stream": True, "options": options}
         request = urllib.request.Request(f"{self.host}/api/generate", json.dumps(request_body).encode(),
                                          {"Content-Type": "application/json"})
-        with urllib.request.urlopen(request, timeout=300) as response:
-            reply = json.loads(response.read())
-        return LLMReply(reply["response"].strip(), cut_off=reply.get("done_reason") == "length")
+        try:
+            with urllib.request.urlopen(request, timeout=300) as response:
+                for line in response:  # Ollama sends one JSON object per line
+                    part = json.loads(line)
+                    if "error" in part:  # a failure after the answer has started
+                        raise LLMError(f"Ollama stopped: {part['error']}")
+                    yield LLMReply(part["response"], cut_off=part.get("done_reason") == "length")
+        except urllib.error.HTTPError as e:
+            raise LLMError(f"Ollama could not answer (error {e.code}). Is the model {self.model} pulled?") from e
+        except OSError as e:
+            raise LLMError("Could not reach Ollama. Start it with: ollama serve") from e
 
 
 class StubLLM:
@@ -72,6 +125,18 @@ class StubLLM:
     def generate(self, system: str, prompt: str) -> LLMReply:
         start = prompt.find("[1]")
         return LLMReply("(stub) " + prompt[start : start + 200].replace("\n", " "))
+
+    def stream(self, system: str, prompt: str) -> Iterator[LLMReply]:
+        for word in self.generate(system, prompt).text.split(" "):
+            yield LLMReply(word + " ")
+
+
+def ollama_is_running(host: str = "http://localhost:11434") -> bool:
+    try:
+        with urllib.request.urlopen(host, timeout=0.5):
+            return True
+    except OSError:
+        return False
 
 
 def get_llm(name: str, model: str | None = None, temperature: float = 0.1, max_output_tokens: int = 1024):

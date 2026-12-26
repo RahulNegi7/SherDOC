@@ -15,9 +15,13 @@ def load_document(path: str) -> list[Page]:
     ext = p.suffix.lower()
     if ext == ".pdf":
         from pypdf import PdfReader
+        from pypdf.errors import DependencyError, PyPdfError
 
-        reader = PdfReader(str(p))
-        pages = [Page((pg.extract_text() or "").strip(), p.name, i + 1) for i, pg in enumerate(reader.pages)]
+        try:
+            reader = PdfReader(str(p))
+            pages = [Page((pg.extract_text() or "").strip(), p.name, i + 1) for i, pg in enumerate(reader.pages)]
+        except (PyPdfError, DependencyError) as e:  # DependencyError: some encrypted files
+            raise ValueError(f"Could not read {p.name}. It may be damaged or password-protected.") from e
         pages = [pg for pg in pages if pg.text]
         if not pages:
             raise ValueError(f"No extractable text in {p.name} (scanned PDF? OCR is not supported)")

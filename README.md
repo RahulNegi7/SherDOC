@@ -11,6 +11,7 @@ document -> pages -> overlap-aware chunks -> embeddings, text and metadata saved
          -> BM25 index rebuilt from the saved text at each start
 question -> file and page filter -> dense search + BM25 search -> Reciprocal Rank Fusion -> top-k passages
          -> prompt (answer only from context, cite [n], say "I don't know" otherwise) -> LLM
+         -> answer streamed to the web page as it is written
          -> check refusal, citation numbers and cut-off -> cited answer, with warnings if a check fails
 ```
 
@@ -22,6 +23,7 @@ question -> file and page filter -> dense search + BM25 search -> Reciprocal Ran
 - **Answer checks:** code warns when an answer cites nothing, cites a passage that does not exist, or was cut off.
 - **Context-window check:** if the prompt might not fit, the lowest-ranked passages are left out and the user is told.
 - **Swappable LLM:** Gemini (default, `gemini-3.5-flash-lite`), Ollama (local, `llama3.2`) or a stub for tests. Change the model with `--model` and the answer limit with `--max-tokens` (default 1024). `--temperature` (default 0.1) works with Ollama only. Retrieval needs no API key.
+- **Web app:** upload a document, watch the answer arrive, and open the passages behind it. Each visitor's index is separate and stays in memory.
 - **Evaluation:** `sherdoc.evaluate` measures retrieval (hit@k, MRR) and `sherdoc.answer_eval` measures the answers (faithfulness with an LLM judge, refusals, prompt and temperature comparisons).
 
 ## Run it
@@ -33,12 +35,28 @@ export GEMINI_API_KEY=...            # free key from Google AI Studio
 python -m sherdoc.cli path/to/file.pdf          # terminal Q&A; saves the index in .sherdoc_index/
 python -m sherdoc.cli path/to/file.pdf --pages 10-20   # search only these pages
 python -m sherdoc.cli                          # search every file saved so far
-streamlit run app.py                           # web UI with upload
+streamlit run app.py                           # web app, opens in your browser
 python -m pytest                               # tests
 python -m sherdoc.evaluate --doc sample_docs/coffee_guide.md --eval sample_docs/coffee_eval.json -k 1 --chunk-size 250
 ```
 
 Use Ollama instead of Gemini with `--llm ollama` (needs `ollama serve` and a pulled model).
+
+## Web app and deployment
+
+- **Private by visitor.** An uploaded file is indexed in memory for that visit only. A temporary copy is deleted as soon as it has been read. Refreshing the page loses the document. The saved Chroma index is used only by the terminal app, because one shared index could show a visitor's file to someone else.
+- **One embedding model for everyone.** It is the largest thing in memory and holds no visitor data. With it loaded and the 48-page NIST PDF indexed, the app used about 1.1 GB (one visitor, one run on Linux). Streamlit Community Cloud allows [about 2.7 GB at most](https://docs.streamlit.io/deploy/streamlit-community-cloud/manage-your-app).
+- **Answers are streamed, then checked.** Warnings can only appear once the answer is complete. If the model fails halfway, the unfinished text is removed.
+- **Limits:** files up to 10 MB and 1500 chunks, and 100 Gemini questions a day for all visitors together (`MAX_QUESTIONS_PER_DAY` in `app.py`). The count is in memory, so a restart sets it back to 0.
+
+To deploy on Streamlit Community Cloud (free):
+
+1. Create a new key in [Google AI Studio](https://aistudio.google.com/apikey), used only for the demo, in a project without billing.
+2. On [share.streamlit.io](https://share.streamlit.io), sign in with GitHub, click **Create app**, and choose this repository, branch `main` and file `app.py`.
+3. Under **Advanced settings**, choose Python 3.13 and put this in **Secrets**: `GEMINI_API_KEY = "your-key"`. Never put the key in the repository.
+4. Click **Deploy**.
+
+How it was tested: automated tests run `app.py` with a fake model. It was also run in Chromium with the real embedding model, the NIST PDF and a fake local Gemini server. Streaming from the real Gemini has not been tested yet.
 
 ## Evaluation file format
 
@@ -206,7 +224,8 @@ python -m sherdoc.answer_eval temperature --every 2 --doc NIST.AI.100-1.pdf --ou
 - The prompt tells the model to ignore instructions inside documents. That lowers the risk of prompt injection but does not remove it.
 - On Gemini's free tier, Google [uses your data to improve its products](https://ai.google.dev/gemini-api/docs/pricing?hl=en). Use Ollama for private documents.
 - Scanned PDFs (images) are not supported; there is no OCR.
-- The web app still keeps its index in memory. Only the terminal app saves it.
+- The web app forgets the document when the page is refreshed, and answers each question without the earlier ones. The free host puts it to sleep after 12 hours without visitors, so the first visit after that is slow.
+- One visitor can use up the web app's whole daily question limit, because there are no logins.
 - `.sherdoc_index/` holds the text of your documents, unencrypted. Delete the folder to remove them, or use `--no-save`.
 - Files are told apart by name, so two different files with the same name replace each other in the saved index.
 - After changing the chunking or loading code, delete `.sherdoc_index/`. SherDoc notices changed files and settings, not changed code.
