@@ -8,6 +8,7 @@ import json
 from .chunk_experiment import answer_rank
 from .chunking import chunk_pages
 from .embeddings import get_embedder
+from .filters import SearchFilter
 from .loaders import load_document
 from .retrieval import HybridRetriever
 
@@ -16,13 +17,14 @@ K_VALUES = [1, 2, 4, 8]
 MAX_K = max(K_VALUES)
 
 
-def answer_ranks(retriever: HybridRetriever, questions: list[dict], mode: str) -> list[int | None]:
+def answer_ranks(retriever: HybridRetriever, questions: list[dict], mode: str,
+                 search_filter: SearchFilter | None = None) -> list[int | None]:
     """For each question, the position of the first chunk holding the answer.
     None means it was not in the top MAX_K."""
     ranks = []
     for item in questions:
         # Search once with the largest k. The top 4 is just the start of the top 8.
-        ranked = retriever.search(item["question"], k=MAX_K, mode=mode)
+        ranked = retriever.search(item["question"], k=MAX_K, mode=mode, search_filter=search_filter)
         ranks.append(answer_rank(ranked, item["answer_snippet"]))
     return ranks
 

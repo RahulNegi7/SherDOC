@@ -7,6 +7,9 @@ __pycache__/
 .venv/
 venv/
 
+# Saved search index: holds the text of your documents
+.sherdoc_index/
+
 # API keys: never commit these
 .env
 .streamlit/secrets.toml

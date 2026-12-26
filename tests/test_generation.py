@@ -30,7 +30,7 @@ class FakeLLM:
 def pipeline_with(llm, passages):
     pipe = RAGPipeline(embedder="hashing", llm="stub")
     pipe._llm = llm
-    pipe.retriever = SimpleNamespace(search=lambda question, k, mode: passages[:k])
+    pipe.retriever = SimpleNamespace(search=lambda question, k, mode, search_filter: passages[:k])
     return pipe
 
 

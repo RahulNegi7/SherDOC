@@ -1,5 +1,6 @@
 pypdf
 rank-bm25
+chromadb
 numpy
 scikit-learn
 sentence-transformers
