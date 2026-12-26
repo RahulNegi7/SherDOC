@@ -2,12 +2,15 @@
 generate() returns the whole LLMReply, and stream() yields it in pieces as the model writes it.
 """
 import json
+import logging
 import os
 import urllib.error
 import urllib.request
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -31,7 +34,13 @@ def readable_gemini_errors():
     except errors.APIError as e:
         if e.code == 429:
             raise LLMError("Gemini's request limit is used up for now. Please try again later.") from e
-        raise LLMError(f"Gemini could not answer (error {e.code}). Please try again later.") from e
+        # Google's own reason goes to the server log: useful to the owner, not to a visitor.
+        logger.error("Gemini error %s %s: %s", e.code, e.status, e.message)
+        if "API_KEY_INVALID" in str(e.details):  # Google reports a wrong key as a plain 400
+            raise LLMError("Gemini rejected the API key. The app's owner needs to check GEMINI_API_KEY.") from e
+        if e.code >= 500:  # a problem on Google's side, so waiting can help
+            raise LLMError(f"Gemini is having problems (error {e.code}). Please try again later.") from e
+        raise LLMError(f"Gemini refused the request (error {e.code}). The reason is in the app's log.") from e
     except httpx.TransportError as e:
         raise LLMError("Could not reach Gemini. Check the internet connection.") from e
 
@@ -46,9 +55,11 @@ class GeminiLLM:
                  max_output_tokens: int = 1024):
         from google import genai
 
-        key = api_key or os.environ.get("GEMINI_API_KEY")
+        key = (api_key or os.environ.get("GEMINI_API_KEY", "")).strip()  # pasting often adds a space or new line
         if not key:
             raise LLMError("Set GEMINI_API_KEY (free key: https://aistudio.google.com/apikey)")
+        if not key.isascii():
+            raise LLMError("GEMINI_API_KEY contains a character that no key has, such as a curly quote. Copy it again.")
         self.client = genai.Client(api_key=key)
         self.model = model
         self.max_output_tokens = max_output_tokens

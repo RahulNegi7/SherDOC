@@ -151,3 +151,23 @@ def test_ollama_stream_is_read_line_by_line(monkeypatch):
     monkeypatch.setattr(urllib.request, "urlopen", lambda request, timeout: io.BytesIO(lines))
     assert [r.text for r in OllamaLLM().stream("system", "prompt")] == ["Hot ", "water"]
     assert OllamaLLM().generate("system", "prompt") == LLMReply("Hot water", cut_off=True)
+
+
+@pytest.mark.parametrize("code, reason, expected", [
+    (400, "API_KEY_INVALID", "rejected the API key"),
+    (400, "SOMETHING_ELSE", "refused the request"),
+    (429, "RATE_LIMIT_EXCEEDED", "limit is used up"),
+    (503, "UNAVAILABLE", "try again later"),
+])
+def test_gemini_errors_say_what_to_do(code, reason, expected):
+    from google.genai import errors
+
+    with pytest.raises(LLMError, match=expected):
+        with sherdoc.llm.readable_gemini_errors():
+            raise errors.APIError(code, {"error": {"message": "x", "details": [{"reason": reason}]}})
+
+
+def test_badly_pasted_keys():
+    assert GeminiLLM(api_key=" a-key\n").client._api_client.api_key == "a-key"
+    with pytest.raises(LLMError, match="curly quote"):
+        GeminiLLM(api_key="\u201ca-key\u201d")
