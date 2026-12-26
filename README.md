@@ -7,14 +7,17 @@ Ask questions about a document you give it (PDF, Markdown or TXT) and get answer
 ## How it works
 
 ```
-document -> pages -> overlap-aware chunks -> embeddings + BM25 index
-question -> dense search + BM25 search -> Reciprocal Rank Fusion -> top-k passages
+document -> pages -> overlap-aware chunks -> embeddings, text and metadata saved in Chroma
+         -> BM25 index rebuilt from the saved text at each start
+question -> file and page filter -> dense search + BM25 search -> Reciprocal Rank Fusion -> top-k passages
          -> prompt (answer only from context, cite [n], say "I don't know" otherwise) -> LLM
          -> check refusal, citation numbers and cut-off -> cited answer, with warnings if a check fails
 ```
 
 - **Chunking:** recursive splitting (paragraph, line, sentence, word) with overlap, keeping source and page numbers.
 - **Hybrid retrieval:** vector similarity (local sentence-transformers embeddings) plus BM25 keyword search, merged with RRF.
+- **Saved index:** in the terminal app, Chroma keeps the index on disk, so an unchanged file is not embedded again. An edited file replaces its old version.
+- **Metadata filter:** search only some files or pages.
 - **Grounded generation:** the prompt tells the model to use only the retrieved passages, cite them, and reply with one fixed "I don't know" sentence when they hold no answer.
 - **Answer checks:** code warns when an answer cites nothing, cites a passage that does not exist, or was cut off.
 - **Context-window check:** if the prompt might not fit, the lowest-ranked passages are left out and the user is told.
@@ -27,7 +30,9 @@ question -> dense search + BM25 search -> Reciprocal Rank Fusion -> top-k passag
 pip install -r requirements.txt
 export GEMINI_API_KEY=...            # free key from Google AI Studio
 
-python -m sherdoc.cli path/to/file.pdf          # terminal Q&A
+python -m sherdoc.cli path/to/file.pdf          # terminal Q&A; saves the index in .sherdoc_index/
+python -m sherdoc.cli path/to/file.pdf --pages 10-20   # search only these pages
+python -m sherdoc.cli                          # search every file saved so far
 streamlit run app.py                           # web UI with upload
 python -m pytest                               # tests
 python -m sherdoc.evaluate --doc sample_docs/coffee_guide.md --eval sample_docs/coffee_eval.json -k 1 --chunk-size 250
@@ -106,6 +111,26 @@ The questions were written by an AI assistant that had read the document, so the
 python -m sherdoc.retrieval_experiment --doc NIST.AI.100-1.pdf --eval eval/nist_ai_rmf_questions.json
 ```
 
+## Saved index and metadata filter
+
+Same document, 20 questions, embedding model and chunk settings as above. The second document is a similar one: NIST, *Generative AI Profile*, [NIST AI 600-1](https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.600-1.pdf), July 2024.
+
+| Index | Chunks | dense hit@4 | bm25 hit@4 | hybrid hit@4 | hybrid MRR@8 |
+|---|---|---|---|---|---|
+| in memory | 178 | 17/20 | 18/20 | 19/20 | 0.81 |
+| Chroma, read back from disk | 178 | 17/20 | 18/20 | 19/20 | 0.81 |
+| Chroma, both documents, no filter | 447 | 15/20 | 16/20 | 17/20 | 0.75 |
+| Chroma, both documents, filtered to the right file | 447 | 17/20 | 17/20 | 19/20 | 0.80 |
+
+- **Chroma changed no result here.** In all three search modes, all 20 questions got the same top 8 chunks in the same order. Chroma's index (HNSW) is approximate, so this may not hold for much larger collections.
+- **The second start skips embedding, but for one PDF the gain is small.** Indexing took 2.4 s the first time and 0.03 s the second (one run, 4 CPU cores, no GPU). A whole terminal run only went from about 9 s to 7 s, because most of it is loading the embedding model, which still happens every time. The gain grows with the number of pages.
+- **A similar document gets in the way, and the filter mostly fixes it.** Without the filter, hybrid lost 2 of its 19 hits. With it, both came back.
+- **The filter does not fully isolate BM25.** BM25 weighs a word by how rare it is across every saved file, so another file still shifts its scores. That cost it one question.
+
+```bash
+python -m sherdoc.persistence_experiment --doc NIST.AI.100-1.pdf --other NIST.AI.600-1.pdf --eval eval/nist_ai_rmf_questions.json
+```
+
 ## Generation
 
 - **Temperature does nothing on Gemini.** Google's documentation says [Gemini 3.5 Flash-Lite and later ignore it](https://ai.google.dev/gemini-api/docs/whats-new-gemini-3.6), so SherDoc does not send it. Ollama does use it.
@@ -181,5 +206,8 @@ python -m sherdoc.answer_eval temperature --every 2 --doc NIST.AI.100-1.pdf --ou
 - The prompt tells the model to ignore instructions inside documents. That lowers the risk of prompt injection but does not remove it.
 - On Gemini's free tier, Google [uses your data to improve its products](https://ai.google.dev/gemini-api/docs/pricing?hl=en). Use Ollama for private documents.
 - Scanned PDFs (images) are not supported; there is no OCR.
-- The index lives in memory and is rebuilt on each run.
+- The web app still keeps its index in memory. Only the terminal app saves it.
+- `.sherdoc_index/` holds the text of your documents, unencrypted. Delete the folder to remove them, or use `--no-save`.
+- Files are told apart by name, so two different files with the same name replace each other in the saved index.
+- After changing the chunking or loading code, delete `.sherdoc_index/`. SherDoc notices changed files and settings, not changed code.
 - No reranker yet. The coffee sample only shows that the evaluation runs; the experiments above use one document and 20 questions, so measure on your own documents.
