@@ -2,6 +2,8 @@
 
 *Elementary answers from your documents, with citations.*
 
+**[Live demo](https://sherdoc.streamlit.app/)** (it sleeps when unused, so the first visit can be slow; please don't upload private documents)
+
 Ask questions about a document you give it (PDF, Markdown or TXT) and get answers that cite the exact passages they came from.
 
 ## How it works
@@ -56,7 +58,7 @@ To deploy on Streamlit Community Cloud (free):
 3. Under **Advanced settings**, choose Python 3.13 and put this in **Secrets**: `GEMINI_API_KEY = "your-key"`. Never put the key in the repository.
 4. Click **Deploy**.
 
-How it was tested: automated tests run `app.py` with a fake model. It was also run in Chromium with the real embedding model, the NIST PDF and a fake local Gemini server. Streaming from the real Gemini has not been tested yet.
+How it was tested: automated tests run `app.py` with a fake model. It was also run in Chromium with the real embedding model, the NIST PDF and a fake local Gemini server. On the deployed app, with the real Gemini, the project author asked the two questions listed under [Generation](#generation): one was answered with citations and the other was refused, both correctly.
 
 ## Evaluation file format
 
@@ -165,7 +167,7 @@ A first check, not an evaluation: 8 questions on the NIST PDF, each asked once, 
 
 The refusal on the missed question is a retrieval failure: the document has the answer, but the model never saw it.
 
-With Gemini, only two live questions have been tried, by the project author: "What is residual risk?" was answered with citations to PDF pages 13 and 37, and "Who won the 2022 FIFA World Cup?" was refused. How SherDoc handles cut-off and blocked Gemini replies was only checked against a fake local server.
+With Gemini, only two live questions have been tried, by the project author, once in the terminal app and once on the deployed web app: "What is residual risk?" was answered both times with the definitions on PDF pages 13 and 37, and "Who won the 2022 FIFA World Cup?" was refused. How SherDoc handles cut-off and blocked Gemini replies was only checked against a fake local server.
 
 ## Answer evaluation
 
