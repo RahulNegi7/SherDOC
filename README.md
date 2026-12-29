@@ -4,6 +4,10 @@
 
 **[Live demo](https://sherdoc.streamlit.app/)** (it sleeps when unused, so the first visit can be slow; please don't upload private documents)
 
+![SherDoc web app: a question about the NIST PDF answered with citations [1] and [2], and an off-topic question answered with "I don't know based on the provided document."](docs/demo.png)
+
+*The live demo with Gemini, searching the 48-page NIST AI RMF PDF: one answer with citations, and one refusal because the document does not hold the answer.*
+
 Ask questions about a document you give it (PDF, Markdown or TXT) and get answers that cite the exact passages they came from.
 
 ## How it works
